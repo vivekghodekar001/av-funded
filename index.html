@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AV FUNDED — Funded Forex Accounts</title>
+  <meta name="description" content="AV FUNDED sells funded forex accounts for a fraction of the account size. Pass the challenge phases, trade up to $200,000, keep 80–90% of the profit and get paid in crypto." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer id="gsiScript"></script>
+</head>
+<body>
+  <header class="nav" id="nav">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark">AV</span>
+        <span class="brand-text">
+          <span class="brand-name">AV FUNDED</span>
+          <span class="brand-sub">Proprietary trading evaluation</span>
+        </span>
+      </a>
+      <nav class="nav-links" id="navLinks">
+        <a href="#how">How it works</a>
+        <a href="#plans">Challenges</a>
+        <a href="#split">Profit split</a>
+        <a href="#rules">Rules</a>
+        <a href="#payouts">Payouts</a>
+        <button class="nav-signin" id="navAccount" type="button">Sign in</button>
+        <a href="#plans" class="btn btn-primary btn-sm">Start challenge</a>
+      </nav>
+      <button class="nav-toggle" id="navToggle" aria-label="Open menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy reveal">
+          <span class="kicker"><i></i>Funded forex accounts · Crypto payouts</span>
+          <h1>Prove your edge.<br />Trade our <span class="hl">capital.</span></h1>
+          <p class="lead">
+            AV FUNDED sells funded forex accounts for a fraction of the account size.
+            Pass the phases, trade up to $200,000, and keep 80–90% of the profit.
+          </p>
+          <div class="hero-cta">
+            <a href="#plans" class="btn btn-primary btn-lg">Choose a challenge</a>
+            <a href="#rules" class="btn btn-ghost btn-lg">Read the rules</a>
+          </div>
+          <dl class="hero-facts">
+            <div><dt>2-step from</dt><dd id="heroFrom">$15</dd></div>
+            <div><dt>Profit split</dt><dd>80–90%</dd></div>
+            <div><dt>Payout time</dt><dd>24 hours</dd></div>
+            <div><dt>Max account</dt><dd>$200,000</dd></div>
+          </dl>
+        </div>
+
+        <div class="hero-panel reveal">
+          <div class="dash">
+            <div class="dash-top">
+              <span class="mono">Account #AV-50K-1042</span>
+              <span class="status"><i></i>Funded</span>
+            </div>
+            <div class="dash-balance">
+              <small>Account balance</small>
+              <strong>$50,000.00</strong>
+              <span class="delta">▲ +$6,240.00 · +12.48%</span>
+            </div>
+            <div class="dash-chart" aria-hidden="true">
+              <span class="chart-label mono">Equity · 30 days</span>
+              <svg viewBox="0 0 520 150" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="eqFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#C9F26B" stop-opacity="0.28" />
+                    <stop offset="100%" stop-color="#C9F26B" stop-opacity="0" />
+                  </linearGradient>
+                </defs>
+                <g stroke="rgba(236,234,226,0.08)" stroke-width="1">
+                  <line x1="0" y1="38" x2="520" y2="38" />
+                  <line x1="0" y1="76" x2="520" y2="76" />
+                  <line x1="0" y1="114" x2="520" y2="114" />
+                </g>
+                <path d="M0,128 C40,122 60,126 90,110 S150,114 180,92 S240,100 270,74 S330,80 360,54 S420,50 450,34 S490,28 520,16 L520,150 L0,150 Z" fill="url(#eqFill)" />
+                <path d="M0,128 C40,122 60,126 90,110 S150,114 180,92 S240,100 270,74 S330,80 360,54 S420,50 450,34 S490,28 520,16" fill="none" stroke="#C9F26B" stroke-width="2.5" stroke-linecap="round" />
+              </svg>
+            </div>
+            <div class="dash-phases">
+              <div>
+                <div class="ph-head"><span>Phase 1 · target <b data-rule="phase1">8%</b></span><em>Passed</em></div>
+                <div class="bar"><i style="width:100%"></i></div>
+              </div>
+              <div>
+                <div class="ph-head"><span>Phase 2 · target <b data-rule="phase2">5%</b></span><em>Passed</em></div>
+                <div class="bar"><i style="width:100%"></i></div>
+              </div>
+            </div>
+            <div class="dash-foot">
+              <div><small>Split now</small><strong data-rule="splitBase">80%</strong></div>
+              <div><small>Payout time</small><strong data-rule="payout">24 hours</strong></div>
+              <div><small>Fee refund</small><strong>3rd payout</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STAT STRIP -->
+    <section class="strip">
+      <div class="container strip-grid">
+        <div class="strip-item reveal"><strong>80–90%</strong><span>Profit split, grows with payouts</span></div>
+        <div class="strip-item reveal"><strong>$200,000</strong><span>Largest funded account</span></div>
+        <div class="strip-item reveal"><strong>1:100</strong><span>Leverage, swap-free</span></div>
+        <div class="strip-item reveal"><strong>0%</strong><span>Commission on trades</span></div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="section" id="how">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">How it works</span>
+          <h2>From challenge to payout.</h2>
+          <p class="sub">A simple process. No hidden steps. All rules are published before you pay.</p>
+        </div>
+        <div class="steps">
+          <article class="step reveal">
+            <span class="step-num mono">01 /</span>
+            <h3>Pick your account size</h3>
+            <p>Choose the 1-step or 2-step challenge and pay the one-time fee in crypto. We send your trading login by email after the payment is confirmed.</p>
+          </article>
+          <article class="step reveal">
+            <span class="step-num mono">02 /</span>
+            <h3>Clear the phases</h3>
+            <p>2-step: reach <b>8%</b> in Phase 1, then <b>5%</b> in Phase 2. 1-step: reach <b>8%</b> once. Stay inside the <b>5%</b> daily loss and <b>8%</b> max loss limits.</p>
+          </article>
+          <article class="step reveal">
+            <span class="step-num mono">03 /</span>
+            <h3>Get funded and paid</h3>
+            <p>We open your funded account with the same balance. There is no profit target and no time limit. Request a payout and keep <b>80–90%</b> of the profit.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHALLENGES -->
+    <section class="section section-alt" id="plans">
+      <div class="container">
+        <div class="plans-head reveal">
+          <div>
+            <span class="kicker">Challenges</span>
+            <h2>Choose your account size.</h2>
+          </div>
+          <div class="challenge-tabs" id="challengeTabs" role="tablist" aria-label="Challenge type"></div>
+        </div>
+        <p class="challenge-blurb reveal" id="challengeBlurb"></p>
+        <div class="plans" id="planGrid"></div>
+        <p class="note reveal">All fees are one-time and paid in crypto (USDT, BTC, or ETH). A challenge fee is not a deposit.</p>
+      </div>
+    </section>
+
+    <!-- PROFIT SPLIT -->
+    <section class="section paper" id="split">
+      <div class="container">
+        <div class="split-head reveal">
+          <div>
+            <span class="kicker kicker-dark">Profit split</span>
+            <h2>Your split grows with every payout.</h2>
+          </div>
+          <p class="sub">
+            Funded traders start at 80%. Each payout milestone raises your share.
+            Clear the phases and climb to 90%.
+          </p>
+        </div>
+        <div class="ladder" id="splitLadder"></div>
+        <p class="ladder-note reveal">The higher split applies from your next payout request after you reach the milestone.</p>
+      </div>
+    </section>
+
+    <!-- RULES -->
+    <section class="section" id="rules">
+      <div class="container">
+        <div class="section-head reveal">
+          <span class="kicker">Rules</span>
+          <h2>Every rule on one page.</h2>
+          <p class="sub">All figures are in USD and based on the account's starting balance.</p>
+        </div>
+        <div class="rules-grid">
+          <div class="rule-card reveal">
+            <div class="rule-card-head"><h3>Challenge rules</h3><span class="mono">Evaluation</span></div>
+            <div class="rule-row"><span>Phase 1 profit target <em>(2-step &amp; 1-step)</em></span><strong data-rule="phase1">8%</strong></div>
+            <div class="rule-row"><span>Phase 2 profit target <em>(2-step)</em></span><strong data-rule="phase2">5%</strong></div>
+            <div class="rule-row"><span>Daily loss limit</span><strong data-rule="dailyLoss">5%</strong></div>
+            <div class="rule-row"><span>Maximum overall loss <em>(static)</em></span><strong data-rule="maxLoss">8%</strong></div>
+            <div class="rule-row"><span>Minimum trading days <em>(per phase)</em></span><strong data-rule="minDays">5 days</strong></div>
+            <div class="rule-row"><span>Time limit</span><strong data-rule="tradingPeriod">Unlimited</strong></div>
+            <div class="rule-row"><span>Leverage</span><strong data-rule="leverage">1:100</strong></div>
+            <div class="rule-row"><span>News trading</span><strong data-rule="newsTrading">Allowed</strong></div>
+            <div class="rule-row"><span>Weekend holding</span><strong data-rule="weekendHolding">Allowed</strong></div>
+            <div class="rule-row"><span>Swap-free accounts</span><strong data-rule="swapFree">Yes</strong></div>
+          </div>
+          <div class="rule-card reveal">
+            <div class="rule-card-head"><h3>Funded account rules</h3><span class="mono">Reward</span></div>
+            <div class="rule-row"><span>Profit split</span><strong>80% → 90%</strong></div>
+            <div class="rule-row"><span>Commission</span><strong data-rule="commission">0%</strong></div>
+            <div class="rule-row"><span>Profit target</span><strong>None</strong></div>
+            <div class="rule-row"><span>Time limit</span><strong>None</strong></div>
+            <div class="rule-row"><span>Daily loss limit</span><strong data-rule="dailyLoss">5%</strong></div>
+            <div class="rule-row"><span>Maximum overall loss</span><strong data-rule="maxLoss">8%</strong></div>
+            <div class="rule-row"><span>Payout processing</span><strong data-rule="payout">24 hours</strong></div>
+            <div class="rule-row"><span>Payout method</span><strong>Crypto</strong></div>
+            <div class="rule-row"><span>Challenge fee refund</span><strong data-rule="refund">Full refund on 3rd payout</strong></div>
+            <div class="rule-row"><span>Trading platform</span><strong data-rule="platform">MT4 / MT5</strong></div>
+          </div>
+        </div>
+        <div class="rule-notes">
+          <div class="rule-note reveal">
+            <h4>How the loss limits work</h4>
+            <p>The daily loss limit is <b>5%</b> of your balance and it resets at <b data-rule="reset">00:00 UTC</b>. It is measured on the higher of your balance or equity at the start of the day. The maximum overall loss is <b>8%</b> of your starting balance. It is static and does not move up when you make profit. If your equity touches a limit, the account is closed.</p>
+          </div>
+          <div class="rule-note reveal">
+            <h4>What counts as a trading day</h4>
+            <p>A trading day is a day where you open and close at least one position. You need <b data-rule="minDays">5</b> trading days in each phase. There is no minimum profit on a trading day.</p>
+          </div>
+          <div class="rule-note reveal">
+            <h4>Not allowed</h4>
+            <ul class="ban-list">
+              <li>Copying trades between two accounts to lower risk</li>
+              <li>Latency or price-feed arbitrage</li>
+              <li>Server exploits or software that changes platform data</li>
+              <li>Letting a third person trade your account</li>
+              <li>Hedging across accounts to bypass the loss limits</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAYOUTS -->
+    <section class="section section-alt" id="payouts">
+      <div class="container payout-grid">
+        <div class="reveal">
+          <span class="kicker">Payouts</span>
+          <h2>Your profit, sent in crypto.</h2>
+          <p class="sub">
+            Request a payout from your dashboard at any time. We review the request,
+            take our share, and send your part to your wallet within 24 hours.
+          </p>
+          <ol class="payout-steps">
+            <li><span class="mono">01</span><div><b>Request a payout</b><small>Submit the amount and your wallet address from your dashboard.</small></div></li>
+            <li><span class="mono">02</span><div><b>We check the account</b><small>We confirm that no rule was broken and the profit is closed.</small></div></li>
+            <li><span class="mono">03</span><div><b>You get paid</b><small>Your share is sent in crypto, usually within 24 hours. Your fee is refunded on the 3rd payout.</small></div></li>
+          </ol>
+        </div>
+        <div class="coin-list reveal">
+          <div class="coin-row">
+            <div class="coin-badge">USDT</div>
+            <div><strong>USDT · TRC20</strong><small>Tron network · low fees</small></div>
+            <span class="mono coin-tag">Recommended</span>
+          </div>
+          <div class="coin-row">
+            <div class="coin-badge">USDT</div>
+            <div><strong>USDT · ERC20</strong><small>Ethereum network</small></div>
+            <span class="mono coin-tag">Ethereum</span>
+          </div>
+          <div class="coin-row">
+            <div class="coin-badge">BTC</div>
+            <div><strong>Bitcoin</strong><small>BTC network</small></div>
+            <span class="mono coin-tag">Bitcoin</span>
+          </div>
+          <div class="coin-row">
+            <div class="coin-badge">ETH</div>
+            <div><strong>Ethereum</strong><small>ETH network</small></div>
+            <span class="mono coin-tag">Ethereum</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section" id="faq">
+      <div class="container narrow">
+        <div class="section-head reveal">
+          <span class="kicker">FAQ</span>
+          <h2>Questions, answered.</h2>
+        </div>
+        <div class="faq" id="faqList"></div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta-section">
+      <div class="container">
+        <div class="cta-box reveal">
+          <div>
+            <h2>Ready for a funded account?</h2>
+            <p>Start the 2-step challenge from <b id="ctaFrom">$15</b>. Pay in crypto. Trade up to $200,000.</p>
+          </div>
+          <a href="#plans" class="btn btn-dark btn-lg">Choose a challenge</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-grid">
+      <div>
+        <a href="#top" class="brand">
+          <span class="brand-mark">AV</span>
+          <span class="brand-text"><span class="brand-name">AV FUNDED</span></span>
+        </a>
+        <p class="muted small">Funded forex accounts for disciplined traders. Payouts in crypto.</p>
+      </div>
+      <div>
+        <h4>Site</h4>
+        <a href="#how">How it works</a>
+        <a href="#plans">Challenges</a>
+        <a href="#split">Profit split</a>
+        <a href="#rules">Rules</a>
+        <a href="#faq">FAQ</a>
+      </div>
+      <div>
+        <h4>Contact</h4>
+        <a id="footerEmail" href="mailto:support@avfunded.com">support@avfunded.com</a>
+        <a id="footerTelegram" href="#" hidden>Telegram</a>
+      </div>
+      <div>
+        <h4>Platform</h4>
+        <span class="foot-meta">MetaTrader 4 &amp; MetaTrader 5</span>
+        <span class="foot-meta">Daily reset at 00:00 UTC</span>
+        <span class="foot-meta">Support replies within 24 hours</span>
+      </div>
+    </div>
+    <div class="container disclaimer">
+      <p>
+        <strong>Risk warning:</strong> Trading forex and CFDs involves a high level of risk and can result in the loss of your capital.
+        Past performance does not guarantee future results. AV FUNDED is a proprietary trading evaluation platform. Challenge and
+        funded accounts use simulated capital on demo servers. Nothing on this site is investment advice.
+      </p>
+      <p class="muted small">© <span id="year"></span> AV FUNDED. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <!-- CHECKOUT MODAL -->
+  <div class="modal" id="checkout" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="checkoutTitle">
+      <button class="modal-close" data-close aria-label="Close">×</button>
+      <div id="checkoutBody"></div>
+    </div>
+  </div>
+
+  <!-- LOGIN MODAL -->
+  <div class="modal" id="loginModal" aria-hidden="true">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card login-card" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+      <button class="modal-close" data-close aria-label="Close">×</button>
+      <div id="loginBody"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
