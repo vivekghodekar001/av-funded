@@ -10,7 +10,7 @@ const CONFIG = {
   // Google sign-in. Create a Web OAuth Client ID in Google Cloud Console,
   // add your site URL to "Authorized JavaScript origins", then paste the ID here.
   google: {
-    clientId: "PUT_YOUR_GOOGLE_CLIENT_ID_HERE.apps.googleusercontent.com",
+    clientId: "661930878815-g4ucov81ora57605afm2822ennnplcq7.apps.googleusercontent.com",
   },
 
   // Account sizes. Fees for each challenge are set in "challenges" below.
