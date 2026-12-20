@@ -13,6 +13,9 @@ const CONFIG = {
     clientId: "661930878815-g4ucov81ora57605afm2822ennnplcq7.apps.googleusercontent.com",
   },
 
+  // Admin panel passcode (payment approval). Change it before you go live.
+  adminPass: "AVF-ADMIN-2026",
+
   // Account sizes. Fees for each challenge are set in "challenges" below.
   sizes: [
     { id: "5k", amount: 5000, featured: false },
@@ -120,8 +123,12 @@ const CONFIG = {
       a: "Challenges and funded accounts run on MetaTrader 4 and MetaTrader 5. You can trade 60+ forex pairs, gold, silver, indices, and crypto CFDs with up to 1:100 leverage and no commission.",
     },
     {
+      q: "How do I start a challenge?",
+      a: "Click Sign in at the top and choose your Google account. Pick a plan and click Start. Check your name, email and mobile number, then enter the OTP code we send to your mobile. Pay the fee in crypto and upload your payment proof. We check the payment and unlock your challenge.",
+    },
+    {
       q: "How do I pay the challenge fee?",
-      a: "Choose a plan and pay in crypto: USDT (TRC20 or ERC20), BTC, or ETH. Send the exact amount to the wallet shown at checkout, then email us the transaction hash. We activate your account after the network confirms the payment.",
+      a: "Sign in with Google and pick a plan. Enter your name and mobile number, then confirm the OTP. Pay in crypto: USDT (TRC20 or ERC20), BTC, or ETH. Send the exact amount to the wallet shown at checkout, then upload a screenshot or receipt of the payment. We check the payment and unlock your challenge when it is confirmed.",
     },
     {
       q: "How do I receive my profit?",
@@ -137,7 +144,7 @@ const CONFIG = {
     },
     {
       q: "How do I sign in with Google?",
-      a: "Click Sign in at the top of the page and choose your Google account. It is free. AV FUNDED uses only your Google name and email, so your details are filled in at checkout and on your payment email. You can sign out at any time.",
+      a: "Click Sign in at the top of the page and choose your Google account. It is free. You must sign in before you start a challenge. AV FUNDED uses your Google name and email to fill in your challenge form. You can sign out at any time.",
     },
   ],
 };
@@ -288,6 +295,7 @@ const esc = (s) =>
 
 let session = null;
 let loginNotice = "";
+let pendingPlan = null; // plan the user clicked before sign-in
 
 function loadSession() {
   try {
@@ -381,7 +389,10 @@ async function finishGoogleSignIn(resp) {
     loginNotice = "";
     saveSession();
     renderAccount();
-    renderLogin();
+    const nextPlan = pendingPlan;
+    pendingPlan = null;
+    if (nextPlan) openCheckout(nextPlan);
+    else renderLogin();
   } catch (e) {
     loginNotice = "Google sign-in did not complete. Please try again.";
     renderLogin();
@@ -405,6 +416,20 @@ function renderAccount() {
 function renderLogin() {
   if (session) {
     const initial = (session.name || session.email).trim().charAt(0).toUpperCase();
+    const mine = myOrders().slice().reverse();
+    const mineHtml = mine.length
+      ? `<div class="my-orders">
+          <div class="co-label">My challenges</div>
+          ${mine
+            .map(
+              (o) => `<button type="button" class="my-order" data-order="${esc(o.id)}">
+                <span><strong>${esc(o.plan)} · ${esc(o.challengeFull)}</strong><small>${esc(o.id)} · ${money(o.total)}</small></span>
+                <span class="status ${esc(o.status)}">${STATUS_LABEL[o.status] || esc(o.status)}</span>
+              </button>`
+            )
+            .join("")}
+        </div>`
+      : "";
     loginBody.innerHTML = `
       <div class="login-head">
         <span class="login-avatar">${
@@ -413,7 +438,8 @@ function renderLogin() {
         <h3 id="loginTitle">${esc(session.name)}</h3>
         <p>${esc(session.email)}</p>
       </div>
-      <p class="login-note">You are signed in with Google. Your name and email are filled in at checkout and on your payment email.</p>
+      <p class="login-note">You are signed in with Google. Your name and email are filled in when you start a challenge.</p>
+      ${mineHtml}
       <button type="button" class="btn btn-ghost btn-block" id="signOutBtn">Sign out</button>
     `;
     $("#signOutBtn").addEventListener("click", signOut);
@@ -440,10 +466,10 @@ function renderLogin() {
     </button>`;
   $("#googleBtn").addEventListener("click", googleSignIn);
 }
-function openLogin() {
+function openLogin(notice) {
   closeCheckout();
   $("#navLinks").classList.remove("open");
-  loginNotice = "";
+  loginNotice = typeof notice === "string" ? notice : "";
   loginModal.classList.add("open");
   loginModal.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
@@ -452,6 +478,7 @@ function openLogin() {
 function closeLogin() {
   loginModal.classList.remove("open");
   loginModal.setAttribute("aria-hidden", "true");
+  pendingPlan = null;
   if (!modal.classList.contains("open")) document.body.style.overflow = "";
 }
 function signOut() {
@@ -462,16 +489,58 @@ function signOut() {
 }
 session = loadSession();
 renderAccount();
-$("#navAccount").addEventListener("click", openLogin);
+$("#navAccount").addEventListener("click", () => openLogin());
 
 /* ============================================================
-   CHECKOUT
+   CHALLENGE FLOW
+   Details -> mobile OTP -> payment + proof -> approval -> start
    ============================================================ */
 const modal = $("#checkout");
 const body = $("#checkoutBody");
-let activePlan = null;
-let activeCoin = "USDT_TRC20";
+const ORDERS_KEY = "avfunded_orders";
+const OTP_TTL = 10 * 60 * 1000; // OTP code is valid for 10 minutes
+const STATUS_LABEL = {
+  pending: "Pending approval",
+  approved: "Approved",
+  rejected: "Not approved",
+  active: "Active",
+};
 
+let co = null; // current checkout wizard or order view
+
+/* ---------- Saved orders (in this browser) ---------- */
+function loadOrders() {
+  try {
+    const list = JSON.parse(localStorage.getItem(ORDERS_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+function saveOrders(list) {
+  localStorage.setItem(ORDERS_KEY, JSON.stringify(list));
+}
+function findOrder(id) {
+  return loadOrders().find((o) => o.id === id) || null;
+}
+function updateOrder(id, patch) {
+  const list = loadOrders();
+  const o = list.find((x) => x.id === id);
+  if (!o) return null;
+  Object.assign(o, patch, { updatedAt: Date.now() });
+  saveOrders(list);
+  return o;
+}
+function myOrders() {
+  if (!session) return [];
+  const email = String(session.email).toLowerCase();
+  return loadOrders().filter((o) => String(o.email).toLowerCase() === email);
+}
+function newOrderId() {
+  return "AV-" + Date.now().toString(36).toUpperCase().slice(-5) + "-" + Math.floor(100 + Math.random() * 900);
+}
+
+/* ---------- Copy helpers ---------- */
 function copyText(text, btn) {
   const done = () => {
     const old = btn.textContent;
@@ -493,42 +562,201 @@ function fallbackCopy(text, done) {
   ta.remove();
 }
 
-function totals(p) {
-  const fee = planPrice(p.id);
-  const discount = activePromo ? Math.round(fee * activePromo.percent) / 100 : 0;
+/* ---------- Payment proof image: shrink and store as JPEG data URL ---------- */
+function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\//.test(file.type)) return reject(new Error("type"));
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("read"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("read"));
+      img.onload = () => {
+        try {
+          const max = 1200;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement("canvas");
+          c.width = Math.max(1, Math.round(img.width * scale));
+          c.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = c.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL("image/jpeg", 0.8));
+        } catch (e) {
+          reject(new Error("read"));
+        }
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/* ---------- Wizard helpers ---------- */
+function coChallenge() {
+  return CONFIG.challenges[co.challenge];
+}
+function coTotals() {
+  const fee = CONFIG.challenges[co.challenge].prices[co.size.id];
+  const discount = co.promo ? Math.round(fee * co.promo.percent) / 100 : 0;
   return { fee, discount, total: fee - discount };
+}
+function coHead(step, title, sub) {
+  return `
+    <div class="co-head">
+      <span class="co-step">${esc(step)}</span>
+      <h3 id="checkoutTitle">${esc(title)}</h3>
+      <p class="mono co-plan">${esc(sub)}</p>
+    </div>`;
 }
 
 function renderCheckout() {
-  const p = activePlan;
-  const ch = CONFIG.challenges[activeChallenge];
-  const w = CONFIG.wallets[activeCoin];
+  if (!co) return;
+  if (co.orderId) {
+    const order = findOrder(co.orderId);
+    if (order) { renderOrderView(order); return; }
+    co.orderId = null;
+  }
+  if (co.step === 2) renderOtpStep();
+  else if (co.step === 3) renderPayStep();
+  else renderDetailsStep();
+}
+
+/* ---------- Step 1: personal details ---------- */
+function renderDetailsStep() {
+  const ch = coChallenge();
+  const { total } = coTotals();
+  body.innerHTML = `
+    ${coHead("Step 1 of 3 · Your details", "Tell us about you", `${CONFIG.brand} · ${money(co.size.amount)} · ${ch.full} · ${money(total)}`)}
+    <form id="detailsForm" novalidate>
+      <label class="field">
+        <span>Full name</span>
+        <input id="dName" type="text" autocomplete="name" value="${esc(co.name)}" />
+      </label>
+      <label class="field">
+        <span>Email <em>from your Google account</em></span>
+        <input id="dEmail" type="email" value="${esc(co.email)}" readonly />
+      </label>
+      <label class="field">
+        <span>Mobile number</span>
+        <input id="dMobile" type="tel" autocomplete="tel" inputmode="tel" placeholder="+91 98765 43210" value="${esc(co.mobile)}" />
+      </label>
+      <p class="promo-msg err" id="detailsMsg">${esc(co.formError || "")}</p>
+      <button class="btn btn-primary btn-block" type="submit">Send OTP to my mobile</button>
+    </form>
+    <p class="checkout-foot">We use these details to open your account and to contact you about your challenge.</p>
+  `;
+  $("#detailsForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const name = $("#dName").value.trim();
+    const mobile = $("#dMobile").value.trim();
+    co.name = name;
+    co.mobile = mobile;
+    if (name.length < 2) {
+      co.formError = "Enter your full name.";
+      renderCheckout();
+      return;
+    }
+    const digits = mobile.replace(/[^0-9]/g, "");
+    if (!/^\+?[0-9 ]+$/.test(mobile) || digits.length < 8 || digits.length > 15) {
+      co.formError = "Enter a valid mobile number with the country code. Example: +91 98765 43210.";
+      renderCheckout();
+      return;
+    }
+    co.formError = "";
+    co.mobile = mobile.replace(/\s+/g, " ");
+    co.step = 2;
+    sendOtp();
+    renderCheckout();
+  });
+}
+
+/* ---------- Step 2: mobile OTP ---------- */
+function sendOtp() {
+  co.otpCode = String(Math.floor(100000 + Math.random() * 900000));
+  co.otpSentAt = Date.now();
+  co.otp = "";
+  co.otpMsg = "";
+  co.otpOk = "";
+}
+
+function verifyOtp() {
+  const code = String(co.otp || "").trim();
+  if (!/^[0-9]{6}$/.test(code)) { co.otpMsg = "Enter the 6-digit code."; renderCheckout(); return; }
+  if (Date.now() - co.otpSentAt > OTP_TTL) { co.otpMsg = "This code expired. Send a new code."; renderCheckout(); return; }
+  if (code !== co.otpCode) { co.otpMsg = "The code is not correct. Check the code and try again."; renderCheckout(); return; }
+  co.otpVerified = true;
+  co.otpMsg = "";
+  co.otpOk = "";
+  co.step = 3;
+  renderCheckout();
+}
+
+function renderOtpStep() {
+  const ch = coChallenge();
+  body.innerHTML = `
+    ${coHead("Step 2 of 3 · Verify mobile", "Enter the OTP code", `${CONFIG.brand} · ${money(co.size.amount)} · ${ch.full}`)}
+    <p class="otp-sent">We sent a 6-digit code to <strong>${esc(co.mobile)}</strong>. <button type="button" class="link-btn" id="editMobile">Change number</button></p>
+    <div class="otp-demo">
+      <strong>Demo mode:</strong> SMS is not set up yet. Your code is <strong class="mono" id="otpCodeShown">${esc(co.otpCode)}</strong>.
+    </div>
+    <label class="field">
+      <span>OTP code</span>
+      <input id="otpInput" class="otp-input" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" value="${esc(co.otp)}" />
+    </label>
+    <p class="promo-msg ${co.otpMsg ? "err" : co.otpOk ? "ok" : ""}" id="otpMsg">${esc(co.otpMsg || co.otpOk || "")}</p>
+    <button type="button" class="btn btn-primary btn-block" id="verifyOtp">Verify code</button>
+    <button type="button" class="btn btn-ghost btn-block" id="resendOtp">Send a new code</button>
+  `;
+  const input = $("#otpInput");
+  input.addEventListener("input", () => {
+    input.value = input.value.replace(/[^0-9]/g, "").slice(0, 6);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); co.otp = input.value.trim(); verifyOtp(); }
+  });
+  $("#verifyOtp").addEventListener("click", () => { co.otp = input.value.trim(); verifyOtp(); });
+  $("#resendOtp").addEventListener("click", () => {
+    sendOtp();
+    co.otpOk = "A new code is shown above.";
+    renderCheckout();
+  });
+  $("#editMobile").addEventListener("click", () => {
+    co.step = 1;
+    co.otpVerified = false;
+    renderCheckout();
+  });
+  input.focus();
+}
+
+/* ---------- Step 3: payment + proof upload ---------- */
+function renderPayStep() {
+  const ch = coChallenge();
+  const w = CONFIG.wallets[co.coin];
   const isPlaceholder = w.address.startsWith("PUT_YOUR_");
-  const { fee, discount, total } = totals(p);
-  const phaseText = ch.phases.map((ph) => `${ph.label} ${ph.value}`).join(" · ");
+  const { fee, discount, total } = coTotals();
 
   body.innerHTML = `
-    <div class="co-head">
-      <h3 id="checkoutTitle">Checkout</h3>
-      <p class="mono co-plan">${CONFIG.brand} · ${money(p.amount)} · ${ch.full}</p>
-      ${session ? `<p class="co-account">Signed in as ${esc(session.name)} (${esc(session.email)})</p>` : ""}
-    </div>
+    ${coHead("Step 3 of 3 · Payment", "Pay the challenge fee", `${CONFIG.brand} · ${money(co.size.amount)} · ${ch.full}`)}
+
+    <p class="co-account co-signed">${esc(co.name)} · ${esc(co.email)} · Mobile ${esc(co.mobile)} verified</p>
 
     <div class="co-summary">
       <div class="co-row"><span>Challenge fee</span><span>${money(fee)}</span></div>
-      ${activePromo ? `<div class="co-row discount"><span>Promo ${activePromo.code} (−${activePromo.percent}%) <button type="button" class="link-btn" id="removePromo">Remove</button></span><span>−${money(discount)}</span></div>` : ""}
+      ${co.promo ? `<div class="co-row discount"><span>Promo ${esc(co.promo.code)} (−${co.promo.percent}%) <button type="button" class="link-btn" id="removePromo">Remove</button></span><span>−${money(discount)}</span></div>` : ""}
       <div class="co-row total"><span>Total due</span><strong>${money(total)}</strong></div>
     </div>
 
     <div class="promo-area">
       ${
-        activePromo
-          ? `<p class="promo-msg ok">Code ${activePromo.code} applied: ${activePromo.percent}% off.</p>`
+        co.promo
+          ? `<p class="promo-msg ok">Code ${esc(co.promo.code)} applied: ${co.promo.percent}% off.</p>`
           : `<div class="promo-row">
                <input type="text" id="promoInput" placeholder="Promo code" autocomplete="off" spellcheck="false" aria-label="Promo code" />
                <button type="button" id="promoApply" class="btn btn-ghost btn-sm">Apply</button>
              </div>
-             <p class="promo-msg ${promoNote ? "err" : ""}" id="promoMsg">${promoNote}</p>`
+             <p class="promo-msg ${co.promoNote ? "err" : ""}" id="promoMsg">${esc(co.promoNote || "")}</p>`
       }
     </div>
 
@@ -537,17 +765,17 @@ function renderCheckout() {
       ${Object.entries(CONFIG.wallets)
         .map(
           ([key, wal]) => `
-          <button type="button" class="coin-opt ${key === activeCoin ? "active" : ""}" data-coin="${key}">
-            <strong>${wal.symbol}</strong><small>${wal.network}</small>
+          <button type="button" class="coin-opt ${key === co.coin ? "active" : ""}" data-coin="${key}">
+            <strong>${esc(wal.symbol)}</strong><small>${esc(wal.network)}</small>
           </button>`
         )
         .join("")}
     </div>
 
     <div class="addr-box">
-      <small>Send <strong>${money(total)}</strong> in ${w.symbol} on ${w.network} to:</small>
+      <small>Send <strong>${money(total)}</strong> in ${esc(w.symbol)} on ${esc(w.network)} to:</small>
       <div class="addr-row">
-        <span class="addr-value" id="addrValue">${w.address}</span>
+        <span class="addr-value" id="addrValue">${esc(w.address)}</span>
         <button type="button" class="copy-btn" id="copyAddr">Copy</button>
       </div>
     </div>
@@ -555,34 +783,32 @@ function renderCheckout() {
     ${isPlaceholder ? '<p class="promo-msg err">Wallet address is not set yet. Add it in app.js before you take payments.</p>' : ""}
 
     <ol class="checkout-steps">
-      <li>Send the total amount to the wallet above.</li>
-      <li>Copy the transaction hash from your wallet.</li>
-      <li>Email the hash and your name to ${CONFIG.email}.</li>
-      <li>We confirm the payment and email your account login.</li>
+      <li>Copy the wallet address and send the total amount in ${esc(w.symbol)} on ${esc(w.network)}.</li>
+      <li>Take a screenshot of the payment or keep your transaction receipt.</li>
+      <li>Upload the image below and submit it for approval.</li>
     </ol>
 
-    <a class="btn btn-primary btn-block" id="sendReceipt"
-       href="mailto:${CONFIG.email}?subject=${encodeURIComponent(
-         "Challenge payment — " + money(p.amount) + " " + ch.full
-       )}&body=${encodeURIComponent(
-         "Hello " + CONFIG.brand + ",\n\nI paid the challenge fee.\nPlan: " +
-           money(p.amount) + " " + ch.full + "\nRules: " + phaseText +
-           "\nChallenge fee: " + money(fee) +
-           (activePromo ? "\nPromo code: " + activePromo.code + " (-" + activePromo.percent + "%)" : "") +
-           "\nTotal paid: " + money(total) +
-           "\nCoin: " + w.symbol + " (" + w.network + ")" +
-           "\nTransaction hash: " +
-           "\nMy name: " + (session ? session.name : "") +
-           "\nMy email: " + (session ? session.email : "") +
-           "\n\nThank you."
-       )}">Email my transaction hash</a>
-    <p class="checkout-foot">Only send ${w.symbol} on ${w.network}. Crypto payments are final. The challenge fee is not a deposit.</p>
+    <div class="co-label">Payment proof</div>
+    <div class="proof-box">
+      ${co.proof ? `<img src="${co.proof}" alt="Payment proof preview" class="proof-preview" />` : ""}
+      <input type="file" id="proofFile" accept="image/*" hidden />
+      <button type="button" class="btn btn-ghost btn-block" id="proofBtn">${co.proof ? "Change image" : "Upload payment proof"}</button>
+      <p class="proof-note">${
+        co.proof
+          ? "Payment proof added. Check that the image is clear, then submit."
+          : "Upload a screenshot or photo of your payment (JPG or PNG)."
+      }</p>
+      <p class="promo-msg err" id="proofMsg">${esc(co.proofError || "")}</p>
+    </div>
+
+    <button type="button" class="btn btn-primary btn-block" id="submitOrder">Submit payment for approval</button>
+    <p class="checkout-foot">Only send ${esc(w.symbol)} on ${esc(w.network)}. Crypto payments are final. The challenge fee is not a deposit. Need help? Email ${esc(CONFIG.email)}.</p>
   `;
 
   $("#copyAddr").addEventListener("click", (e) => copyText(w.address, e.currentTarget));
   $$(".coin-opt", body).forEach((b) =>
     b.addEventListener("click", () => {
-      activeCoin = b.dataset.coin;
+      co.coin = b.dataset.coin;
       renderCheckout();
     })
   );
@@ -590,8 +816,8 @@ function renderCheckout() {
   const removePromo = $("#removePromo");
   if (removePromo) {
     removePromo.addEventListener("click", () => {
-      activePromo = null;
-      promoNote = "";
+      co.promo = null;
+      co.promoNote = "";
       renderCheckout();
     });
   }
@@ -601,65 +827,373 @@ function renderCheckout() {
     const input = $("#promoInput");
     const apply = () => {
       const code = input.value.trim().toUpperCase();
-      const msg = $("#promoMsg");
       if (!code) {
-        promoNote = "Enter a promo code.";
-        msg.textContent = promoNote;
-        msg.classList.add("err");
+        co.promoNote = "Enter a promo code.";
+        renderCheckout();
         return;
       }
       const promo = CONFIG.promos.find((x) => x.code.toUpperCase() === code);
       if (!promo) {
-        promoNote = "This code is not valid. Check the spelling.";
-        msg.textContent = promoNote;
-        msg.classList.add("err");
+        co.promoNote = "This code is not valid. Check the spelling.";
+        renderCheckout();
         return;
       }
-      activePromo = promo;
-      promoNote = "";
+      co.promo = promo;
+      co.promoNote = "";
       renderCheckout();
     };
     applyBtn.addEventListener("click", apply);
     input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        apply();
-      }
+      if (e.key === "Enter") { e.preventDefault(); apply(); }
     });
   }
+
+  const fileInput = $("#proofFile");
+  $("#proofBtn").addEventListener("click", () => fileInput.click());
+  fileInput.addEventListener("change", async () => {
+    const f = fileInput.files && fileInput.files[0];
+    if (!f) return;
+    if (f.size > 12 * 1024 * 1024) {
+      co.proofError = "This image is too large. Use an image under 12 MB.";
+      renderCheckout();
+      return;
+    }
+    co.proofError = "";
+    try {
+      co.proof = await compressImage(f);
+    } catch (e) {
+      co.proofError = "This file is not a valid image. Upload a JPG or PNG.";
+    }
+    renderCheckout();
+  });
+
+  $("#submitOrder").addEventListener("click", () => {
+    if (isPlaceholder) {
+      co.proofError = "Wallet address is not set yet. Contact support.";
+      renderCheckout();
+      return;
+    }
+    if (!co.proof) {
+      co.proofError = "Upload your payment proof first.";
+      renderCheckout();
+      return;
+    }
+    if (co.proof.length > 3 * 1024 * 1024) {
+      co.proofError = "The proof image is too large. Use a smaller image.";
+      renderCheckout();
+      return;
+    }
+    const order = {
+      id: co.retryId || newOrderId(),
+      email: co.email,
+      name: co.name,
+      mobile: co.mobile,
+      planId: co.size.id,
+      plan: money(co.size.amount),
+      challenge: co.challenge,
+      challengeFull: ch.full,
+      fee,
+      discount,
+      total,
+      promo: co.promo ? co.promo.code : "",
+      coin: co.coin,
+      symbol: w.symbol,
+      network: w.network,
+      address: w.address,
+      proof: co.proof,
+      status: "pending",
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+    };
+    const list = loadOrders();
+    const old = list.findIndex((o) => o.id === order.id);
+    if (old >= 0) {
+      order.createdAt = list[old].createdAt || order.createdAt;
+      list[old] = order;
+    } else {
+      list.push(order);
+    }
+    try {
+      saveOrders(list);
+    } catch (e) {
+      co.proofError = "The browser could not save the image. Use a smaller image and try again.";
+      renderCheckout();
+      return;
+    }
+    co = { orderId: order.id };
+    renderCheckout();
+  });
 }
 
+/* ---------- Order status view ---------- */
+function renderOrderView(order) {
+  const titles = {
+    pending: "Waiting for approval",
+    approved: "Payment approved",
+    rejected: "Payment not approved",
+    active: "Challenge active",
+  };
+  let panel = "";
+  let action = "";
+  if (order.status === "approved") {
+    panel = `<div class="co-status approved"><strong>Your payment is approved.</strong><p>You can now start your ${esc(order.challengeFull)} on the ${esc(order.plan)} account.</p></div>`;
+    action = `<button type="button" class="btn btn-primary btn-block" id="startOrder">Start challenge →</button>`;
+  } else if (order.status === "active") {
+    panel = `<div class="co-status active"><strong>Your challenge is active.</strong><p>Trade on MT4 or MT5 with the rules of your plan. We will contact you at ${esc(order.email)} with your account details.</p></div>`;
+  } else if (order.status === "rejected") {
+    panel = `<div class="co-status rejected"><strong>We could not confirm this payment.</strong><p>Upload a clear payment proof (screenshot or receipt) and send it again.</p></div>`;
+    action = `<button type="button" class="btn btn-primary btn-block" id="retryOrder">Upload a new proof</button>`;
+  } else {
+    panel = `<div class="co-status pending"><strong>We received your payment proof.</strong><p>Our team checks the payment. Your challenge unlocks when we approve it. Keep your order ID to check the status.</p></div>`;
+    action = `<button type="button" class="btn btn-ghost btn-block" id="refreshOrder">Refresh status</button>`;
+  }
+  body.innerHTML = `
+    <div class="co-head">
+      <span class="co-step">Order ${esc(order.id)}</span>
+      <h3 id="checkoutTitle">${esc(titles[order.status] || "Your challenge")}</h3>
+      <p class="mono co-plan">${esc(order.plan)} · ${esc(order.challengeFull)}</p>
+    </div>
+    <div class="co-summary">
+      <div class="co-row"><span>Amount</span><span>${money(order.total)} in ${esc(order.symbol)} on ${esc(order.network)}</span></div>
+      ${order.promo ? `<div class="co-row discount"><span>Promo ${esc(order.promo)}</span><span>−${money(order.discount)}</span></div>` : ""}
+      <div class="co-row"><span>Your details</span><span>${esc(order.name)} · ${esc(order.mobile)}</span></div>
+      <div class="co-row"><span>Status</span><strong class="status ${esc(order.status)}">${STATUS_LABEL[order.status] || esc(order.status)}</strong></div>
+    </div>
+    ${panel}
+    ${action}
+    <p class="checkout-foot">Need help? Email ${esc(CONFIG.email)} and give order ID ${esc(order.id)}.</p>
+  `;
+  const refresh = $("#refreshOrder");
+  if (refresh) refresh.addEventListener("click", () => renderCheckout());
+  const start = $("#startOrder");
+  if (start) {
+    start.addEventListener("click", () => {
+      updateOrder(order.id, { status: "active", startedAt: Date.now() });
+      renderCheckout();
+    });
+  }
+  const retry = $("#retryOrder");
+  if (retry) retry.addEventListener("click", () => retryOrder(order));
+}
+
+function retryOrder(order) {
+  const size = CONFIG.sizes.find((s) => s.id === order.planId) || CONFIG.sizes[0];
+  const promo = CONFIG.promos.find((p) => p.code.toUpperCase() === String(order.promo || "").toUpperCase()) || null;
+  const coin = CONFIG.wallets[order.coin] ? order.coin : "USDT_TRC20";
+  co = {
+    size,
+    challenge: CONFIG.challenges[order.challenge] ? order.challenge : activeChallenge,
+    coin,
+    promo,
+    promoNote: "",
+    step: 3,
+    otpVerified: true,
+    name: order.name,
+    email: order.email,
+    mobile: order.mobile,
+    proof: null,
+    proofError: "",
+    formError: "",
+    retryId: order.id,
+  };
+  renderCheckout();
+}
+
+/* ---------- Open / close ---------- */
 function openCheckout(planId) {
   const s = CONFIG.sizes.find((x) => x.id === planId);
   if (!s) return;
-  activePlan = s;
-  activeCoin = "USDT_TRC20";
-  activePromo = null;
-  promoNote = "";
+  if (!session) {
+    pendingPlan = planId;
+    openLogin("Sign in with Google first. Then you can start your challenge.");
+    return;
+  }
+  co = {
+    size: s,
+    challenge: activeChallenge,
+    coin: "USDT_TRC20",
+    promo: null,
+    promoNote: "",
+    step: 1,
+    name: session.name || "",
+    email: session.email || "",
+    mobile: "",
+    otpVerified: false,
+    otpCode: "",
+    otpSentAt: 0,
+    otp: "",
+    otpMsg: "",
+    otpOk: "",
+    proof: null,
+    proofError: "",
+    formError: "",
+    retryId: null,
+  };
   renderCheckout();
   closeLogin();
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
   document.body.style.overflow = "hidden";
 }
+function openOrder(id) {
+  if (!findOrder(id)) return;
+  closeLogin();
+  co = { orderId: id };
+  loginModal.classList.remove("open");
+  loginModal.setAttribute("aria-hidden", "true");
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+  renderCheckout();
+}
 function closeCheckout() {
   if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
   modal.classList.remove("open");
   modal.setAttribute("aria-hidden", "true");
+  co = null;
   document.body.style.overflow = "";
 }
 
+/* ============================================================
+   ADMIN — payment approval
+   ============================================================ */
+const adminModal = $("#adminModal");
+const adminBody = $("#adminBody");
+const ADMIN_KEY = "avfunded_admin_ok";
+let adminMsg = "";
+
+function adminUnlocked() {
+  if (!CONFIG.adminPass || CONFIG.adminPass.startsWith("PUT_YOUR_")) return true;
+  try { return sessionStorage.getItem(ADMIN_KEY) === "1"; } catch (e) { return false; }
+}
+function openAdmin() {
+  closeCheckout();
+  closeLogin();
+  $(".modal.open")?.classList.remove("open");
+  adminMsg = "";
+  adminModal.classList.add("open");
+  adminModal.setAttribute("aria-hidden", "false");
+  document.body.style.overflow = "hidden";
+  renderAdmin();
+}
+function closeAdmin() {
+  adminModal.classList.remove("open");
+  adminModal.setAttribute("aria-hidden", "true");
+  if (!modal.classList.contains("open") && !loginModal.classList.contains("open")) document.body.style.overflow = "";
+}
+function renderAdmin() {
+  if (!adminUnlocked()) {
+    adminBody.innerHTML = `
+      <div class="co-head">
+        <span class="co-step">Admin</span>
+        <h3 id="adminTitle">Enter the admin passcode</h3>
+        <p class="mono co-plan">Payment approval</p>
+      </div>
+      <form id="adminForm" novalidate>
+        <label class="field"><span>Passcode</span><input id="adminPass" type="password" autocomplete="current-password" /></label>
+        <p class="promo-msg err" id="adminMsg">${esc(adminMsg)}</p>
+        <button class="btn btn-primary btn-block" type="submit">Open admin</button>
+      </form>
+      <p class="checkout-foot">This panel is for the ${esc(CONFIG.brand)} team. It shows the challenge orders saved in this browser.</p>
+    `;
+    $("#adminForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if ($("#adminPass").value === CONFIG.adminPass) {
+        try { sessionStorage.setItem(ADMIN_KEY, "1"); } catch (err) {}
+        adminMsg = "";
+        renderAdmin();
+      } else {
+        adminMsg = "Wrong passcode. Try again.";
+        renderAdmin();
+      }
+    });
+    const inp = $("#adminPass");
+    if (inp) inp.focus();
+    return;
+  }
+  const orders = loadOrders().slice().reverse();
+  const pending = orders.filter((o) => o.status === "pending").length;
+  adminBody.innerHTML = `
+    <div class="co-head admin-head">
+      <span class="co-step">Admin · Payment approval</span>
+      <h3 id="adminTitle">Challenge orders</h3>
+      <p class="mono co-plan">${orders.length} order${orders.length === 1 ? "" : "s"} · ${pending} pending</p>
+      <button type="button" class="link-btn admin-lock" id="adminLock">Lock</button>
+    </div>
+    ${
+      orders.length === 0
+        ? '<p class="login-note">No orders yet. New challenge payments show here.</p>'
+        : orders
+            .map(
+              (o) => `
+        <article class="admin-order">
+          <div class="admin-order-top">
+            <span class="mono">${esc(o.id)}</span>
+            <span class="status ${esc(o.status)}">${STATUS_LABEL[o.status] || esc(o.status)}</span>
+          </div>
+          <div class="admin-meta">
+            <div><small>Customer</small><strong>${esc(o.name)}</strong></div>
+            <div><small>Email</small><strong>${esc(o.email)}</strong></div>
+            <div><small>Mobile</small><strong>${esc(o.mobile)} (OTP verified)</strong></div>
+            <div><small>Plan</small><strong>${esc(o.plan)} · ${esc(o.challengeFull)}</strong></div>
+            <div><small>Total</small><strong>${money(o.total)} ${esc(o.symbol)} · ${esc(o.network)}</strong></div>
+            <div><small>Date</small><strong>${esc(new Date(o.createdAt).toLocaleString())}</strong></div>
+          </div>
+          ${o.proof ? `<img src="${esc(o.proof)}" alt="Payment proof from ${esc(o.name)}" class="admin-proof" title="Click to enlarge" />` : ""}
+          ${
+            o.status === "pending"
+              ? `<div class="admin-actions">
+                   <button type="button" class="btn btn-primary btn-sm" data-approve="${esc(o.id)}">Approve payment</button>
+                   <button type="button" class="btn btn-ghost btn-sm" data-reject="${esc(o.id)}">Reject</button>
+                 </div>`
+              : ""
+          }
+        </article>`
+            )
+            .join("")
+    }
+  `;
+  $("#adminLock").addEventListener("click", () => {
+    try { sessionStorage.removeItem(ADMIN_KEY); } catch (e) {}
+    renderAdmin();
+  });
+  $$("[data-approve]", adminBody).forEach((b) =>
+    b.addEventListener("click", () => {
+      updateOrder(b.dataset.approve, { status: "approved" });
+      renderAdmin();
+    })
+  );
+  $$("[data-reject]", adminBody).forEach((b) =>
+    b.addEventListener("click", () => {
+      updateOrder(b.dataset.reject, { status: "rejected" });
+      renderAdmin();
+    })
+  );
+  $$(".admin-proof", adminBody).forEach((img) =>
+    img.addEventListener("click", () => img.classList.toggle("zoom"))
+  );
+}
+$("#footerAdmin").addEventListener("click", (e) => {
+  e.preventDefault();
+  openAdmin();
+});
+
+/* ---------- Global events ---------- */
 document.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-plan]");
-  if (btn) openCheckout(btn.dataset.plan);
+  const planBtn = e.target.closest("[data-plan]");
+  if (planBtn) openCheckout(planBtn.dataset.plan);
+  const orderBtn = e.target.closest("[data-order]");
+  if (orderBtn) openOrder(orderBtn.dataset.order);
   if (e.target.closest("[data-close]")) {
     closeCheckout();
     closeLogin();
+    closeAdmin();
   }
 });
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     closeCheckout();
     closeLogin();
+    closeAdmin();
   }
 });
