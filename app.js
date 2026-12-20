@@ -302,25 +302,18 @@ function saveSession() {
     else localStorage.removeItem(SESSION_KEY);
   } catch (e) {}
 }
-function parseJwt(token) {
-  const part = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-  const bin = atob(part);
-  const json = decodeURIComponent(
-    bin.split("").map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2)).join("")
-  );
-  return JSON.parse(json);
-}
+const GOOGLE_G = `<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
 const googleConfigured = () =>
   !!CONFIG.google?.clientId && !CONFIG.google.clientId.startsWith("PUT_YOUR_");
 
 let googlePromise = null;
 function loadGoogle() {
-  if (window.google?.accounts?.id) return Promise.resolve(true);
+  if (window.google?.accounts?.oauth2) return Promise.resolve(true);
   if (googlePromise) return googlePromise;
   googlePromise = new Promise((resolve) => {
     let tries = 0;
     const timer = setInterval(() => {
-      if (window.google?.accounts?.id) {
+      if (window.google?.accounts?.oauth2) {
         clearInterval(timer);
         resolve(true);
       } else if (++tries > 80) {
@@ -332,17 +325,58 @@ function loadGoogle() {
   });
   return googlePromise;
 }
-function handleGoogleCredential(response) {
+let tokenClient = null;
+function googleSignIn() {
+  loginNotice = "";
+  const slot = $("#googleSlot");
+  if (!slot) return;
+  slot.innerHTML = '<p class="login-loading">Opening Google…</p>';
+  loadGoogle().then((ok) => {
+    if (!ok) {
+      googleSignInError({ type: "unknown" });
+      return;
+    }
+    try {
+      if (!tokenClient) {
+        tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: CONFIG.google.clientId,
+          scope: "openid email profile",
+          callback: finishGoogleSignIn,
+          error_callback: googleSignInError,
+        });
+      }
+      tokenClient.requestAccessToken({ prompt: "select_account" });
+    } catch (e) {
+      googleSignInError({ type: "unknown" });
+    }
+  });
+}
+function googleSignInError(err) {
+  loginNotice =
+    err && err.type === "popup_failed_to_open"
+      ? "Your browser blocked the Google window. Allow pop-ups for this site and try again."
+      : err && err.type === "popup_closed"
+      ? "Google sign-in was closed. Please try again."
+      : "Google sign-in did not complete. Check your internet connection and try again.";
+  renderLogin();
+}
+async function finishGoogleSignIn(resp) {
+  if (!resp || resp.error || !resp.access_token) {
+    googleSignInError({ type: "unknown" });
+    return;
+  }
   try {
-    const p = parseJwt(response.credential);
-    if (!p.email) throw new Error("no email");
-    if (p.exp && p.exp * 1000 < Date.now()) throw new Error("expired");
+    const res = await fetch("https://www.googleapis.com/oauth2/v3/userinfo", {
+      headers: { Authorization: "Bearer " + resp.access_token },
+    });
+    const u = await res.json();
+    if (!u.email) throw new Error("no email");
     session = {
-      name: p.name || p.email,
-      email: p.email,
-      picture: p.picture || "",
-      sub: p.sub || "",
-      exp: p.exp || null,
+      name: u.name || u.email,
+      email: u.email,
+      picture: u.picture || "",
+      sub: u.sub || "",
+      exp: Math.floor(Date.now() / 1000) + (Number(resp.expires_in) || 3600),
     };
     loginNotice = "";
     saveSession();
@@ -400,30 +434,11 @@ function renderLogin() {
       '<p class="login-warn">Google sign-in is not set up yet. Add your Google Client ID to <code>CONFIG.google.clientId</code> in app.js.</p>';
     return;
   }
-  slot.innerHTML = '<p class="login-loading">Loading Google sign-in…</p>';
-  loadGoogle().then((ok) => {
-    if (!loginModal.classList.contains("open") || session) return;
-    if (!ok) {
-      slot.innerHTML =
-        '<p class="login-warn">Could not load Google sign-in. Check your internet connection and try again.</p>';
-      return;
-    }
-    slot.innerHTML = "";
-    window.google.accounts.id.initialize({
-      client_id: CONFIG.google.clientId,
-      callback: handleGoogleCredential,
-      auto_select: false,
-      ux_mode: "popup",
-    });
-    window.google.accounts.id.renderButton(slot, {
-      theme: "filled_black",
-      size: "large",
-      text: "continue_with",
-      shape: "pill",
-      width: 300,
-      logo_alignment: "center",
-    });
-  });
+  slot.innerHTML = `<button type="button" class="google-btn" id="googleBtn">
+      <span class="google-g">${GOOGLE_G}</span>
+      <span>Continue with Google</span>
+    </button>`;
+  $("#googleBtn").addEventListener("click", googleSignIn);
 }
 function openLogin() {
   closeCheckout();
@@ -442,7 +457,6 @@ function closeLogin() {
 function signOut() {
   session = null;
   saveSession();
-  try { window.google?.accounts?.id?.disableAutoSelect(); } catch (e) {}
   renderAccount();
   closeLogin();
 }
