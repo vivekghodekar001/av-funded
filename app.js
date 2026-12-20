@@ -84,10 +84,10 @@ const CONFIG = {
 
   // Crypto wallets for payment. Put your real wallet addresses here.
   wallets: {
-    USDT_TRC20: { symbol: "USDT", network: "TRC20 (Tron)", address: "PUT_YOUR_TRC20_ADDRESS_HERE" },
-    USDT_ERC20: { symbol: "USDT", network: "ERC20 (Ethereum)", address: "PUT_YOUR_ERC20_ADDRESS_HERE" },
-    BTC: { symbol: "BTC", network: "Bitcoin", address: "PUT_YOUR_BTC_ADDRESS_HERE" },
-    ETH: { symbol: "ETH", network: "Ethereum", address: "PUT_YOUR_ETH_ADDRESS_HERE" },
+    USDT_TRC20: { symbol: "USDT", network: "TRC20 (Tron)", address: "TPWaBkNJGrBXiL9nSyapXD1bCPZcuZ3Hzq" },
+    USDT_ERC20: { symbol: "USDT", network: "ERC20 (Ethereum)", address: "0x8D31962404d7E2B8BBA7A112870E77269B63d518" },
+    BTC: { symbol: "BTC", network: "Bitcoin", address: "bc1q8532xjtjzmpnccwm0vt80hhmd7nmheaze9k4s2" },
+    ETH: { symbol: "ETH", network: "Ethereum", address: "0x8D31962404d7E2B8BBA7A112870E77269B63d518" },
   },
 
   faq: [
